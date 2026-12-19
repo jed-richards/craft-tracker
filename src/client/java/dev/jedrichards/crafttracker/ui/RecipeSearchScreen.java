@@ -1,0 +1,411 @@
+package dev.jedrichards.crafttracker.ui;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.jspecify.annotations.Nullable;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+import dev.jedrichards.crafttracker.recipe.CraftingRecipeInfo;
+import dev.jedrichards.crafttracker.recipe.RecipeLookup;
+import dev.jedrichards.crafttracker.tracker.Tracker;
+
+/**
+ * Search box and item grid on the left, the selected recipe on the right.
+ * Clicking an item shows its ingredients; "Track" pins it to the sidebar.
+ */
+public class RecipeSearchScreen extends Screen {
+	private static final int CELL = 18;
+	private static final int MARGIN = 10;
+	private static final int DETAIL_WIDTH = 170;
+	private static final int PANEL = 0xC0101010;
+	private static final int ROW_HEIGHT = 18;
+
+	private Map<Item, List<CraftingRecipeInfo>> recipesByItem = Map.of();
+	private List<Item> filtered = List.of();
+	private boolean fullList;
+	private int scrollRow;
+
+	private @Nullable Item selected;
+	private int variant;
+	private int target;
+
+	private EditBox search;
+	private Button prevVariant;
+	private Button nextVariant;
+	private Button less;
+	private Button more;
+	private Button trackButton;
+
+	public RecipeSearchScreen() {
+		super(Component.translatable("crafttracker.screen.title"));
+	}
+
+	@Override
+	protected void init() {
+		this.recipesByItem = RecipeLookup.byResult(this.minecraft);
+		this.fullList = RecipeLookup.hasFullRecipeList(this.minecraft);
+
+		String previousQuery = this.search == null ? "" : this.search.getValue();
+		this.search = new EditBox(this.font, MARGIN, MARGIN, this.gridWidth(), 18, Component.translatable("crafttracker.screen.search"));
+		this.search.setHint(Component.translatable("crafttracker.screen.search"));
+		this.search.setMaxLength(64);
+		this.search.setValue(previousQuery);
+		this.search.setResponder(query -> this.applyFilter());
+		this.addRenderableWidget(this.search);
+		this.setInitialFocus(this.search);
+
+		int detailX = this.detailX();
+		int buttonY = this.height - MARGIN - 20;
+
+		this.trackButton = this.addRenderableWidget(Button.builder(Component.empty(), button -> this.toggleTrack())
+				.pos(detailX + 6, buttonY)
+				.size(DETAIL_WIDTH - 12, 20)
+				.build());
+		this.less = this.addRenderableWidget(Button.builder(Component.literal("-"), button -> this.changeTarget(-1))
+				.pos(detailX + 6, buttonY - 24)
+				.size(20, 20)
+				.build());
+		this.more = this.addRenderableWidget(Button.builder(Component.literal("+"), button -> this.changeTarget(1))
+				.pos(detailX + DETAIL_WIDTH - 26, buttonY - 24)
+				.size(20, 20)
+				.build());
+		this.prevVariant = this.addRenderableWidget(Button.builder(Component.literal("<"), button -> this.changeVariant(-1))
+				.pos(detailX + 6, MARGIN + 22)
+				.size(16, 16)
+				.build());
+		this.nextVariant = this.addRenderableWidget(Button.builder(Component.literal(">"), button -> this.changeVariant(1))
+				.pos(detailX + DETAIL_WIDTH - 22, MARGIN + 22)
+				.size(16, 16)
+				.build());
+
+		// Open on whatever is already tracked, so it's easy to adjust or untrack.
+		if (this.selected == null && Tracker.isTracking()) {
+			Tracker.recipe().ifPresent(recipe -> {
+				this.selected = recipe.result().getItem();
+				this.variant = Tracker.trackedVariant();
+				this.target = Tracker.trackedTarget();
+			});
+		}
+
+		this.applyFilter();
+		this.refreshButtons();
+	}
+
+	// --- Layout ------------------------------------------------------------------------------
+
+	private int detailX() {
+		return this.width - MARGIN - DETAIL_WIDTH;
+	}
+
+	private int gridWidth() {
+		return Math.max(CELL * 4, this.detailX() - MARGIN * 2);
+	}
+
+	private int gridTop() {
+		return MARGIN + 24;
+	}
+
+	private int columns() {
+		return Math.max(1, this.gridWidth() / CELL);
+	}
+
+	private int visibleRows() {
+		return Math.max(1, (this.height - this.gridTop() - MARGIN - 12) / CELL);
+	}
+
+	private int maxScroll() {
+		int totalRows = (this.filtered.size() + this.columns() - 1) / this.columns();
+		return Math.max(0, totalRows - this.visibleRows());
+	}
+
+	// --- State changes -----------------------------------------------------------------------
+
+	private void applyFilter() {
+		String query = this.search.getValue().trim().toLowerCase(Locale.ROOT);
+		List<Item> matches = new ArrayList<>();
+
+		for (Map.Entry<Item, List<CraftingRecipeInfo>> entry : this.recipesByItem.entrySet()) {
+			String name = entry.getValue().getFirst().result().getHoverName().getString().toLowerCase(Locale.ROOT);
+
+			if (query.isEmpty() || name.contains(query) || RecipeLookup.idOf(entry.getKey()).contains(query)) {
+				matches.add(entry.getKey());
+			}
+		}
+
+		this.filtered = matches;
+		this.scrollRow = Math.min(this.scrollRow, this.maxScroll());
+	}
+
+	private List<CraftingRecipeInfo> variants() {
+		return this.selected == null ? List.of() : this.recipesByItem.getOrDefault(this.selected, List.of());
+	}
+
+	private @Nullable CraftingRecipeInfo current() {
+		List<CraftingRecipeInfo> variants = this.variants();
+		return variants.isEmpty() ? null : variants.get(Math.floorMod(this.variant, variants.size()));
+	}
+
+	private void select(Item item) {
+		this.selected = item;
+
+		if (Tracker.isTracking(item)) {
+			this.variant = Tracker.trackedVariant();
+			this.target = Tracker.trackedTarget();
+		} else {
+			this.variant = 0;
+			CraftingRecipeInfo recipe = this.current();
+			this.target = recipe == null ? 1 : recipe.resultCount();
+		}
+
+		this.refreshButtons();
+	}
+
+	private void changeVariant(int delta) {
+		List<CraftingRecipeInfo> variants = this.variants();
+
+		if (variants.size() > 1) {
+			this.variant = Math.floorMod(this.variant + delta, variants.size());
+			CraftingRecipeInfo recipe = this.current();
+			// Keep the same number of crafts' worth when the output count differs between variants.
+			this.target = Math.max(recipe.resultCount(), this.target);
+		}
+
+		this.refreshButtons();
+	}
+
+	private void changeTarget(int direction) {
+		CraftingRecipeInfo recipe = this.current();
+
+		if (recipe == null) {
+			return;
+		}
+
+		int step = recipe.resultCount() * (this.minecraft.hasShiftDown() ? 8 : 1);
+		this.target = Math.max(recipe.resultCount(), Math.min(64 * 27, this.target + direction * step));
+
+		if (Tracker.isTracking(this.selected)) {
+			Tracker.track(this.selected, Math.floorMod(this.variant, this.variants().size()), this.target);
+		}
+
+		this.refreshButtons();
+	}
+
+	private void toggleTrack() {
+		if (this.selected == null || this.current() == null) {
+			return;
+		}
+
+		if (Tracker.isTracking(this.selected) && Tracker.trackedVariant() == Math.floorMod(this.variant, this.variants().size())) {
+			Tracker.clear();
+		} else {
+			Tracker.track(this.selected, Math.floorMod(this.variant, this.variants().size()), this.target);
+		}
+
+		this.refreshButtons();
+	}
+
+	private boolean selectedIsTracked() {
+		return this.selected != null
+				&& Tracker.isTracking(this.selected)
+				&& !this.variants().isEmpty()
+				&& Tracker.trackedVariant() == Math.floorMod(this.variant, this.variants().size());
+	}
+
+	private void refreshButtons() {
+		boolean hasRecipe = this.current() != null;
+		boolean multiple = this.variants().size() > 1;
+
+		this.trackButton.setVisible(hasRecipe);
+		this.less.setVisible(hasRecipe);
+		this.more.setVisible(hasRecipe);
+		this.prevVariant.setVisible(multiple);
+		this.nextVariant.setVisible(multiple);
+		this.trackButton.setMessage(Component.translatable(this.selectedIsTracked() ? "crafttracker.screen.untrack" : "crafttracker.screen.track"));
+	}
+
+	// --- Input -------------------------------------------------------------------------------
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		// Check the grid first; it isn't a widget, so the default handler doesn't know about it.
+		Item item = this.itemAt(event.x(), event.y());
+
+		if (item != null && event.isLeftMouse()) {
+			this.select(item);
+
+			if (doubleClick && !this.selectedIsTracked()) {
+				this.toggleTrack();
+			}
+
+			return true;
+		}
+
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (x < this.detailX() - MARGIN) {
+			this.scrollRow = Math.max(0, Math.min(this.maxScroll(), this.scrollRow - (int) Math.signum(scrollY)));
+			return true;
+		}
+
+		return super.mouseScrolled(x, y, scrollX, scrollY);
+	}
+
+	private @Nullable Item itemAt(double mouseX, double mouseY) {
+		int left = MARGIN;
+		int top = this.gridTop();
+
+		if (mouseX < left || mouseY < top) {
+			return null;
+		}
+
+		int column = (int) ((mouseX - left) / CELL);
+		int row = (int) ((mouseY - top) / CELL);
+
+		if (column >= this.columns() || row >= this.visibleRows()) {
+			return null;
+		}
+
+		int index = (this.scrollRow + row) * this.columns() + column;
+		return index < this.filtered.size() ? this.filtered.get(index) : null;
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+
+	// --- Drawing -----------------------------------------------------------------------------
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		// The game already drew the blurred background before calling this.
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+
+		this.drawGrid(graphics, mouseX, mouseY);
+		this.drawDetails(graphics, mouseX, mouseY);
+
+		super.extractRenderState(graphics);
+
+		Item hovered = this.itemAt(mouseX, mouseY);
+
+		if (hovered != null) {
+			graphics.setTooltipForNextFrame(this.font, this.recipesByItem.get(hovered).getFirst().result(), mouseX, mouseY);
+		}
+	}
+
+	private void drawGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		int top = this.gridTop();
+		int columns = this.columns();
+		int rows = this.visibleRows();
+
+		graphics.fill(MARGIN - 2, top - 2, MARGIN + columns * CELL + 2, top + rows * CELL + 2, PANEL);
+
+		for (int row = 0; row < rows; row++) {
+			for (int column = 0; column < columns; column++) {
+				int index = (this.scrollRow + row) * columns + column;
+
+				if (index >= this.filtered.size()) {
+					break;
+				}
+
+				Item item = this.filtered.get(index);
+				int x = MARGIN + column * CELL;
+				int y = top + row * CELL;
+
+				if (item == this.selected) {
+					graphics.fill(x, y, x + CELL, y + CELL, 0x8055AA55);
+				} else if (mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL) {
+					graphics.fill(x, y, x + CELL, y + CELL, 0x50FFFFFF);
+				}
+
+				graphics.item(this.recipesByItem.get(item).getFirst().result(), x + 1, y + 1);
+			}
+		}
+
+		Component status = this.fullList
+				? Component.translatable("crafttracker.screen.count", this.filtered.size())
+				: Component.translatable("crafttracker.screen.unlocked_only", this.filtered.size());
+		graphics.text(this.font, status, MARGIN, top + rows * CELL + 4, TrackerHud.GRAY);
+	}
+
+	private void drawDetails(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+		int left = this.detailX();
+		int right = left + DETAIL_WIDTH;
+		graphics.fill(left, MARGIN, right, this.height - MARGIN, PANEL);
+
+		CraftingRecipeInfo recipe = this.current();
+
+		if (recipe == null) {
+			graphics.centeredText(this.font, Component.translatable("crafttracker.screen.pick"), left + DETAIL_WIDTH / 2, this.height / 2, TrackerHud.GRAY);
+			return;
+		}
+
+		// Title row.
+		graphics.item(recipe.result(), left + 6, MARGIN + 4);
+		String name = this.font.plainSubstrByWidth(recipe.result().getHoverName().getString(), DETAIL_WIDTH - 32);
+		graphics.text(this.font, name, left + 26, MARGIN + 8, TrackerHud.YELLOW);
+
+		// Variant switcher.
+		List<CraftingRecipeInfo> variants = this.variants();
+
+		if (variants.size() > 1) {
+			Component which = Component.translatable("crafttracker.screen.variant", Math.floorMod(this.variant, variants.size()) + 1, variants.size());
+			graphics.centeredText(this.font, which, left + DETAIL_WIDTH / 2, MARGIN + 26, TrackerHud.WHITE);
+		}
+
+		// Ingredients, with how many you have right now.
+		int crafts = Math.max(1, (this.target + recipe.resultCount() - 1) / recipe.resultCount());
+		int y = MARGIN + 44;
+		List<ItemStack> inventory = this.minecraft.player == null ? List.of() : this.minecraft.player.getInventory().getNonEquipmentItems();
+
+		for (CraftingRecipeInfo.Need need : recipe.needs()) {
+			if (y > this.height - MARGIN - 70) {
+				break;
+			}
+
+			int required = need.perCraft() * crafts;
+			int have = 0;
+
+			for (ItemStack stack : inventory) {
+				if (!stack.isEmpty() && need.ingredient().test(stack)) {
+					have += stack.getCount();
+				}
+			}
+
+			ItemStack icon = TrackerHud.cycle(RecipeLookup.optionsOf(need.ingredient()));
+			graphics.item(icon, left + 6, y);
+
+			String count = Math.min(have, required) + "/" + required;
+			int color = have >= required ? TrackerHud.GREEN : TrackerHud.WHITE;
+			int countWidth = this.font.width(count);
+			String label = this.font.plainSubstrByWidth(Tracker.labelFor(need.ingredient()).getString(), DETAIL_WIDTH - 36 - countWidth);
+			graphics.text(this.font, label, left + 26, y + 4, color);
+			graphics.text(this.font, count, right - 6 - countWidth, y + 4, color);
+
+			if (mouseX >= left + 6 && mouseX < left + 22 && mouseY >= y && mouseY < y + 16 && !icon.isEmpty()) {
+				graphics.setTooltipForNextFrame(this.font, icon, mouseX, mouseY);
+			}
+
+			y += ROW_HEIGHT;
+		}
+
+		// Amount row between the - and + buttons.
+		Component amount = Component.translatable("crafttracker.screen.amount", this.target, crafts);
+		graphics.centeredText(this.font, amount, left + DETAIL_WIDTH / 2, this.height - MARGIN - 38, TrackerHud.WHITE);
+	}
+}

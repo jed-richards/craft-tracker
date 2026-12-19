@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "crafttracker",
+	"version": "${version}",
+	"name": "Craft Tracker",
+	"description": "Look up any crafting recipe and pin it to a sidebar that counts the ingredients you have.",
+	"authors": ["Jed Richards"],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.jedrichards.crafttracker.CraftTrackerClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,63 @@
+package dev.jedrichards.crafttracker.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+/**
+ * Drives the mod the way a player would: open search with J, type, pick an item, press Track,
+ * then check the sidebar with some ingredients in the inventory. Screenshots land in
+ * build/run/clientGameTest/screenshots.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class CraftTrackerClientGameTest implements FabricClientGameTest {
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		context.getInput().resizeWindow(1280, 720);
+		context.runOnClient(client -> client.options.guiScale().set(2));
+
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			singleplayer.getConnection().waitForChunksRender();
+
+			// Some, but not all, of what a piston needs: 3 planks of 3, 4 cobblestone of 4, 1 iron of 1, no redstone.
+			singleplayer.getServer().runCommand("/give @a minecraft:oak_planks 2");
+			singleplayer.getServer().runCommand("/give @a minecraft:birch_planks 1");
+			singleplayer.getServer().runCommand("/give @a minecraft:cobblestone 4");
+			singleplayer.getServer().runCommand("/give @a minecraft:iron_ingot 1");
+			context.waitTicks(10);
+
+			// Open the search screen and look for pistons.
+			context.getInput().pressKey(InputConstants.KEY_J);
+			context.waitFor(client -> client.gui.screen() != null, 100);
+			context.getInput().typeChars("piston");
+			context.waitTicks(5);
+			context.takeScreenshot("1-search");
+
+			// Click the first item in the grid (gui coords 19, 43 -> window pixels at gui scale 2).
+			context.getInput().setCursorPos(19 * 2, 43 * 2);
+			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			context.waitTicks(5);
+			context.takeScreenshot("2-selected");
+
+			context.clickScreenButton("crafttracker.screen.track");
+			context.waitTicks(5);
+			context.takeScreenshot("3-tracked");
+
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(60);
+			context.takeScreenshot("4-sidebar");
+
+			// Get the rest and watch it turn green.
+			singleplayer.getServer().runCommand("/give @a minecraft:redstone 1");
+			context.waitTicks(10);
+			context.takeScreenshot("5-ready");
+
+			// H hides the sidebar.
+			context.getInput().pressKey(InputConstants.KEY_H);
+			context.waitTicks(5);
+			context.takeScreenshot("6-hidden");
+		}
+	}
+}

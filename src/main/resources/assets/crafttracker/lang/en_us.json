@@ -1,0 +1,21 @@
+{
+	"key.category.crafttracker.controls": "Craft Tracker",
+	"key.crafttracker.search": "Open recipe search",
+	"key.crafttracker.toggle_sidebar": "Show/hide tracker sidebar",
+
+	"crafttracker.any": "Any %s",
+
+	"crafttracker.hud.ready": "✔ Ready to craft",
+	"crafttracker.hud.crafts": "Crafts needed: %s",
+	"crafttracker.hud.unavailable": "Craft Tracker: recipe not available here",
+
+	"crafttracker.screen.title": "Recipe Search",
+	"crafttracker.screen.search": "Search items…",
+	"crafttracker.screen.count": "%s craftable items",
+	"crafttracker.screen.unlocked_only": "%s items (only recipes you've unlocked on this server)",
+	"crafttracker.screen.pick": "Click an item to see its recipe",
+	"crafttracker.screen.variant": "Recipe %s of %s",
+	"crafttracker.screen.amount": "Make %s · crafts: %s",
+	"crafttracker.screen.track": "Track",
+	"crafttracker.screen.untrack": "Stop tracking"
+}
