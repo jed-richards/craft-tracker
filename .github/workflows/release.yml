@@ -1,10 +1,11 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish a GitHub Release with the mod jar attached.
+# Publishes a GitHub Release (with the mod jar attached) whenever main has a version in
+# gradle.properties that hasn't been released yet. To release: bump version=, commit, push.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,27 +15,39 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Check the tag matches the mod version
-        run: |
-          version=$(grep '^version=' gradle.properties | cut -d= -f2)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME doesn't match version=$version in gradle.properties" >&2
-            exit 1
-          fi
-
-      - run: ./gradlew build
-
-      - name: Publish the release
+      - name: Is this version already released?
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version=$(grep '^version=' gradle.properties | cut -d= -f2)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released, nothing to do."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - if: steps.version.outputs.new == 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - if: steps.version.outputs.new == 'true'
+        run: ./gradlew build
+
+      - name: Publish the release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
           jar=$(ls build/libs/craft-tracker-*.jar | grep -v -- '-sources.jar')
-          gh release create "$GITHUB_REF_NAME" "$jar" \
-            --title "Craft Tracker $GITHUB_REF_NAME" \
+          gh release create "$TAG" "$jar" \
+            --target "$GITHUB_SHA" \
+            --title "Craft Tracker $TAG" \
             --generate-notes

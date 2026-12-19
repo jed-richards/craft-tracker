@@ -87,14 +87,8 @@ screen or GPU, run it as `xvfb-run ./gradlew runClientGameTest` with `_JAVA_OPTI
 so Minecraft accepts software rendering.
 
 Every push to GitHub builds the jar (see the **Actions** tab). To publish a release, bump `version=` in
-`gradle.properties`, commit, then tag and push:
-
-```sh
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-GitHub then builds the jar and attaches it to a new release on the
-[Releases page](https://github.com/jed-richards/craft-tracker/releases).
+`gradle.properties`, commit, and push to `main`. GitHub builds the jar, tags the commit (e.g. `v0.2.0`), and
+attaches the jar to a new release on the [Releases page](https://github.com/jed-richards/craft-tracker/releases).
 
 ## Project layout
 
