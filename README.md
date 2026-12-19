@@ -38,6 +38,34 @@ Works the same on Linux, macOS and Windows.
 2. Under **Mods → Download mods**, add **Fabric API**.
 3. Get `craft-tracker-<version>.jar` (from the repo's Actions tab, or build it yourself below) and use **Mods → Add file**, or drop it into the instance's `mods` folder.
 
+## Installing (official Minecraft Launcher, macOS)
+
+Fabric has to be installed once before mods will load.
+
+**1. Install Fabric**
+
+1. Quit Minecraft and the Minecraft Launcher.
+2. Download the installer from <https://fabricmc.net/use/> using **Download installer (Universal/.JAR)**.
+   (With Homebrew you can instead run `brew install fabric-installer`.)
+3. Open the `.jar`. If macOS says it can't verify it, go to **System Settings → Privacy & Security** and click
+   **Open Anyway**. If it won't open at all, install Java first (Fabric's site links to a macOS Java guide).
+4. Pick Minecraft **26.4.1**, leave **Create Profile** checked, and click **Install**.
+
+**2. Add the mods**
+
+1. Download **Fabric API** for 26.4.1 from <https://modrinth.com/mod/fabric-api>.
+2. In Finder press **Cmd+Shift+G** and go to `~/Library/Application Support/minecraft/mods`
+   (create the `mods` folder if it doesn't exist).
+3. Put the Fabric API jar and `craft-tracker-<version>.jar` in that folder.
+
+**3. Play**
+
+Open the Minecraft Launcher, choose the **fabric-loader-26.4.1** profile from the dropdown next to Play, and click Play.
+
+To update Craft Tracker later, replace its jar in the `mods` folder with the new one.
+
+On Windows the steps are the same, except the mods folder is `%appdata%\.minecraft\mods`.
+
 ## Building
 
 Needs a JDK 25 (e.g. Temurin 25). Everything else is downloaded by the Gradle wrapper.
