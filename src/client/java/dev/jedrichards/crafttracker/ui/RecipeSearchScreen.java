@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,12 +31,17 @@ public class RecipeSearchScreen extends Screen {
 	private static final int DETAIL_WIDTH = 170;
 	private static final int PANEL = 0xC0101010;
 	private static final int ROW_HEIGHT = 18;
+	private static final int TOGGLE_WIDTH = 96;
+	private static final int FILTER_REFRESH_TICKS = 20;
 	private static final int GRID_PIXELS = CraftingRecipeInfo.GRID_SIZE * CELL;
 
 	private Map<Item, List<CraftingRecipeInfo>> recipesByItem = Map.of();
 	private List<Item> filtered = List.of();
 	private boolean fullList;
 	private int scrollRow;
+	/** Remembered while the game is running, so the filter stays on between openings. */
+	private static boolean craftableOnly;
+	private int filterRefresh;
 
 	private @Nullable Item selected;
 	private int variant;
@@ -47,6 +53,7 @@ public class RecipeSearchScreen extends Screen {
 	private Button less;
 	private Button more;
 	private Button trackButton;
+	private Button craftableToggle;
 
 	public RecipeSearchScreen() {
 		super(Component.translatable("crafttracker.screen.title"));
@@ -58,13 +65,22 @@ public class RecipeSearchScreen extends Screen {
 		this.fullList = RecipeLookup.hasFullRecipeList(this.minecraft);
 
 		String previousQuery = this.search == null ? "" : this.search.getValue();
-		this.search = new EditBox(this.font, MARGIN, MARGIN, this.gridWidth(), 18, Component.translatable("crafttracker.screen.search"));
+		this.search = new EditBox(this.font, MARGIN, MARGIN, this.gridWidth() - TOGGLE_WIDTH - 4, 18, Component.translatable("crafttracker.screen.search"));
 		this.search.setHint(Component.translatable("crafttracker.screen.search"));
 		this.search.setMaxLength(64);
 		this.search.setValue(previousQuery);
 		this.search.setResponder(query -> this.applyFilter());
 		this.addRenderableWidget(this.search);
 		this.setInitialFocus(this.search);
+
+		this.craftableToggle = this.addRenderableWidget(Button.builder(Component.empty(), button -> {
+					craftableOnly = !craftableOnly;
+					this.applyFilter();
+					this.refreshButtons();
+				})
+				.pos(MARGIN + this.gridWidth() - TOGGLE_WIDTH, MARGIN - 1)
+				.size(TOGGLE_WIDTH, 20)
+				.build());
 
 		int detailX = this.detailX();
 		int buttonY = this.height - MARGIN - 20;
@@ -135,17 +151,52 @@ public class RecipeSearchScreen extends Screen {
 	private void applyFilter() {
 		String query = this.search.getValue().trim().toLowerCase(Locale.ROOT);
 		List<Item> matches = new ArrayList<>();
+		StackedItemContents inventory = craftableOnly ? this.inventoryContents() : null;
 
 		for (Map.Entry<Item, List<CraftingRecipeInfo>> entry : this.recipesByItem.entrySet()) {
 			String name = entry.getValue().getFirst().result().getHoverName().getString().toLowerCase(Locale.ROOT);
+			boolean nameMatches = query.isEmpty() || name.contains(query) || RecipeLookup.idOf(entry.getKey()).contains(query);
 
-			if (query.isEmpty() || name.contains(query) || RecipeLookup.idOf(entry.getKey()).contains(query)) {
+			if (nameMatches && (inventory == null || canCraftAny(inventory, entry.getValue()))) {
 				matches.add(entry.getKey());
 			}
 		}
 
 		this.filtered = matches;
 		this.scrollRow = Math.min(this.scrollRow, this.maxScroll());
+	}
+
+	/** Snapshot of the inventory in the form vanilla's recipe book uses to check what's craftable. */
+	private StackedItemContents inventoryContents() {
+		StackedItemContents contents = new StackedItemContents();
+
+		if (this.minecraft.player != null) {
+			this.minecraft.player.getInventory().fillStackedContents(contents);
+		}
+
+		return contents;
+	}
+
+	/** True if any recipe for this item can be filled right now, items shared between slots counted properly. */
+	private static boolean canCraftAny(StackedItemContents inventory, List<CraftingRecipeInfo> variants) {
+		for (CraftingRecipeInfo recipe : variants) {
+			if (inventory.canCraft(recipe.ingredients(), null)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+
+		// Inventory can change while this screen is open (items picked up), so keep the filter current.
+		if (craftableOnly && ++this.filterRefresh >= FILTER_REFRESH_TICKS) {
+			this.filterRefresh = 0;
+			this.applyFilter();
+		}
 	}
 
 	private List<CraftingRecipeInfo> variants() {
@@ -232,6 +283,7 @@ public class RecipeSearchScreen extends Screen {
 		this.more.setVisible(hasRecipe);
 		this.prevVariant.setVisible(multiple);
 		this.nextVariant.setVisible(multiple);
+		this.craftableToggle.setMessage(Component.translatable(craftableOnly ? "crafttracker.screen.craftable_on" : "crafttracker.screen.craftable_off"));
 		this.trackButton.setMessage(Component.translatable(this.selectedIsTracked() ? "crafttracker.screen.untrack" : "crafttracker.screen.track"));
 	}
 
@@ -338,9 +390,11 @@ public class RecipeSearchScreen extends Screen {
 			}
 		}
 
-		Component status = this.fullList
-				? Component.translatable("crafttracker.screen.count", this.filtered.size())
-				: Component.translatable("crafttracker.screen.unlocked_only", this.filtered.size());
+		Component status = craftableOnly
+				? Component.translatable("crafttracker.screen.craftable_count", this.filtered.size())
+				: this.fullList
+						? Component.translatable("crafttracker.screen.count", this.filtered.size())
+						: Component.translatable("crafttracker.screen.unlocked_only", this.filtered.size());
 		graphics.text(this.font, status, MARGIN, top + rows * CELL + 4, TrackerHud.GRAY);
 	}
 

@@ -62,10 +62,22 @@ public class CraftTrackerClientGameTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitTicks(5);
 
+			// "Craftable now" narrows search to what the inventory can make.
+			context.getInput().pressKey(InputConstants.KEY_J);
+			context.waitFor(client -> client.gui.screen() != null, 100);
+			for (int i = 0; i < "piston".length(); i++) {
+				context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+			}
+			context.clickScreenButton("crafttracker.screen.craftable_off");
+			context.waitTicks(5);
+			context.takeScreenshot("7-craftable-now");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(5);
+
 			// H hides the sidebar.
 			context.getInput().pressKey(InputConstants.KEY_H);
 			context.waitTicks(5);
-			context.takeScreenshot("7-hidden");
+			context.takeScreenshot("8-hidden");
 		}
 	}
 }
