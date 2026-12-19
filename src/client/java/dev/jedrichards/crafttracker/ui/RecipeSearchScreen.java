@@ -30,6 +30,7 @@ public class RecipeSearchScreen extends Screen {
 	private static final int DETAIL_WIDTH = 170;
 	private static final int PANEL = 0xC0101010;
 	private static final int ROW_HEIGHT = 18;
+	private static final int GRID_PIXELS = CraftingRecipeInfo.GRID_SIZE * CELL;
 
 	private Map<Item, List<CraftingRecipeInfo>> recipesByItem = Map.of();
 	private List<Item> filtered = List.of();
@@ -343,6 +344,62 @@ public class RecipeSearchScreen extends Screen {
 		graphics.text(this.font, status, MARGIN, top + rows * CELL + 4, TrackerHud.GRAY);
 	}
 
+	/** A 3x3 grid of slots, an arrow, and the result, like the crafting table. */
+	private void drawRecipeGrid(GuiGraphicsExtractor graphics, CraftingRecipeInfo recipe, int x, int y, int mouseX, int mouseY) {
+		int size = CraftingRecipeInfo.GRID_SIZE;
+		ItemStack hovered = ItemStack.EMPTY;
+
+		for (int row = 0; row < size; row++) {
+			for (int column = 0; column < size; column++) {
+				int slotX = x + column * CELL;
+				int slotY = y + row * CELL;
+				drawSlot(graphics, slotX, slotY);
+
+				ItemStack stack = TrackerHud.cycle(recipe.grid().get(row * size + column));
+
+				if (!stack.isEmpty()) {
+					graphics.item(stack, slotX + 1, slotY + 1);
+
+					if (isOver(mouseX, mouseY, slotX, slotY)) {
+						hovered = stack;
+					}
+				}
+			}
+		}
+
+		int arrowX = x + GRID_PIXELS + 8;
+		int middleY = y + GRID_PIXELS / 2;
+		graphics.text(this.font, "→", arrowX, middleY - 4, TrackerHud.WHITE);
+
+		int resultX = arrowX + 16;
+		drawSlot(graphics, resultX, middleY - CELL / 2);
+		graphics.item(recipe.result(), resultX + 1, middleY - CELL / 2 + 1);
+		graphics.itemDecorations(this.font, recipe.result(), resultX + 1, middleY - CELL / 2 + 1);
+
+		if (isOver(mouseX, mouseY, resultX, middleY - CELL / 2)) {
+			hovered = recipe.result();
+		}
+
+		if (recipe.shapeless()) {
+			graphics.text(this.font, Component.translatable("crafttracker.screen.shapeless"), arrowX, y + GRID_PIXELS - 8, TrackerHud.GRAY);
+		}
+
+		if (!hovered.isEmpty()) {
+			graphics.setTooltipForNextFrame(this.font, hovered, mouseX, mouseY);
+		}
+	}
+
+	private static void drawSlot(GuiGraphicsExtractor graphics, int x, int y) {
+		// Same look as a vanilla inventory slot: dark top-left edge, light bottom-right edge, gray middle.
+		graphics.fill(x, y, x + CELL, y + CELL, 0xFF373737);
+		graphics.fill(x + 1, y + 1, x + CELL, y + CELL, 0xFFFFFFFF);
+		graphics.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, 0xFF8B8B8B);
+	}
+
+	private static boolean isOver(int mouseX, int mouseY, int x, int y) {
+		return mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL;
+	}
+
 	private void drawDetails(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
 		int left = this.detailX();
 		int right = left + DETAIL_WIDTH;
@@ -368,9 +425,12 @@ public class RecipeSearchScreen extends Screen {
 			graphics.centeredText(this.font, which, left + DETAIL_WIDTH / 2, MARGIN + 26, TrackerHud.WHITE);
 		}
 
+		// The crafting grid, laid out like the crafting table.
+		this.drawRecipeGrid(graphics, recipe, left + 6, MARGIN + 44, mouseX, mouseY);
+
 		// Ingredients, with how many you have right now.
 		int crafts = Math.max(1, (this.target + recipe.resultCount() - 1) / recipe.resultCount());
-		int y = MARGIN + 44;
+		int y = MARGIN + 44 + GRID_PIXELS + 8;
 		List<ItemStack> inventory = this.minecraft.player == null ? List.of() : this.minecraft.player.getInventory().getNonEquipmentItems();
 
 		for (CraftingRecipeInfo.Need need : recipe.needs()) {

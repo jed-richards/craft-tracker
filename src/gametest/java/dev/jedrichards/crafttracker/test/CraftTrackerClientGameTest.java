@@ -26,7 +26,8 @@ public class CraftTrackerClientGameTest implements FabricClientGameTest {
 			singleplayer.getServer().runCommand("/give @a minecraft:birch_planks 1");
 			singleplayer.getServer().runCommand("/give @a minecraft:cobblestone 4");
 			singleplayer.getServer().runCommand("/give @a minecraft:iron_ingot 1");
-			context.waitTicks(10);
+			// Let the "advancement made" pop-ups fade so they don't cover the screenshots.
+			context.waitTicks(200);
 
 			// Open the search screen and look for pistons.
 			context.getInput().pressKey(InputConstants.KEY_J);

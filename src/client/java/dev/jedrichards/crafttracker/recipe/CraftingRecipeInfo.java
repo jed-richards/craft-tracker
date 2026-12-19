@@ -11,8 +11,12 @@ import net.minecraft.world.item.crafting.Ingredient;
  *
  * @param result      the item (and count) one craft produces
  * @param ingredients one entry per filled grid slot, so duplicates mean "needs more than one"
+ * @param grid        the 3x3 crafting grid, row by row; each slot lists the items it accepts (empty = blank slot)
+ * @param shapeless   true when the ingredients can go anywhere in the grid
  */
-public record CraftingRecipeInfo(ItemStack result, List<Ingredient> ingredients) {
+public record CraftingRecipeInfo(ItemStack result, List<Ingredient> ingredients, List<List<ItemStack>> grid, boolean shapeless) {
+	public static final int GRID_SIZE = 3;
+
 	/** An ingredient and how many of it a single craft uses. */
 	public record Need(Ingredient ingredient, int perCraft) {
 	}

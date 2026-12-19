@@ -100,7 +100,7 @@ public final class RecipeLookup {
 
 			for (RecipeDisplay display : recipe.display()) {
 				if (isCraftingDisplay(display)) {
-					resultOf(display, context).ifPresent(result -> recipes.add(new CraftingRecipeInfo(result, placement.ingredients())));
+					resultOf(display, context).ifPresent(result -> recipes.add(build(result, placement.ingredients(), display, context)));
 					break;
 				}
 			}
@@ -126,11 +126,41 @@ public final class RecipeLookup {
 					continue;
 				}
 
-				resultOf(entry.display(), context).ifPresent(result -> recipes.add(new CraftingRecipeInfo(result, requirements.get())));
+				resultOf(entry.display(), context).ifPresent(result -> recipes.add(build(result, requirements.get(), entry.display(), context)));
 			}
 		}
 
 		return recipes;
+	}
+
+	private static CraftingRecipeInfo build(ItemStack result, List<Ingredient> ingredients, RecipeDisplay display, ContextMap context) {
+		int size = CraftingRecipeInfo.GRID_SIZE;
+		List<List<ItemStack>> grid = new ArrayList<>();
+
+		for (int i = 0; i < size * size; i++) {
+			grid.add(List.of());
+		}
+
+		if (display instanceof ShapedCraftingRecipeDisplay shaped) {
+			// Shaped recipes list their slots row by row for a width x height area; place it top-left.
+			for (int row = 0; row < shaped.height(); row++) {
+				for (int column = 0; column < shaped.width(); column++) {
+					SlotDisplay slot = shaped.ingredients().get(row * shaped.width() + column);
+					grid.set(row * size + column, slot.resolveForStacks(context));
+				}
+			}
+
+			return new CraftingRecipeInfo(result, ingredients, grid, false);
+		}
+
+		ShapelessCraftingRecipeDisplay shapeless = (ShapelessCraftingRecipeDisplay) display;
+		List<SlotDisplay> slots = shapeless.ingredients();
+
+		for (int i = 0; i < Math.min(slots.size(), grid.size()); i++) {
+			grid.set(i, slots.get(i).resolveForStacks(context));
+		}
+
+		return new CraftingRecipeInfo(result, ingredients, grid, true);
 	}
 
 	private static boolean isCraftingDisplay(RecipeDisplay display) {

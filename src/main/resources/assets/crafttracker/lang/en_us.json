@@ -14,6 +14,7 @@
 	"crafttracker.screen.count": "%s craftable items",
 	"crafttracker.screen.unlocked_only": "%s items (only recipes you've unlocked on this server)",
 	"crafttracker.screen.pick": "Click an item to see its recipe",
+	"crafttracker.screen.shapeless": "Any order",
 	"crafttracker.screen.variant": "Recipe %s of %s",
 	"crafttracker.screen.amount": "Make %s · crafts: %s",
 	"crafttracker.screen.track": "Track",
