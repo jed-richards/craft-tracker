@@ -18,7 +18,8 @@ In the search screen:
 - **< / >** switches between recipes when an item has more than one.
 - Ingredients like "Any Planks" accept any matching item, and the icon cycles through them.
 
-Rows turn green once you have enough. Both keys can be changed under Options → Controls → Key Binds → Craft Tracker.
+Rows turn green once you have enough. The sidebar also appears beside your inventory, crafting tables, chests
+and furnaces, so you can see what you're missing while you craft. Both keys can be changed under Options → Controls → Key Binds → Craft Tracker.
 
 Your tracked item is saved in `config/crafttracker.json`, so it survives restarts and switching worlds.
 
@@ -102,4 +103,3 @@ src/gametest/                  the automated in-game test
 - Track more than one item at once
 - Break a recipe down to raw materials (e.g. planks → logs)
 - Furnace, smithing and stonecutter recipes
-- Show the sidebar inside the inventory screen

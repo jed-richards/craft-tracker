@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 
 import dev.jedrichards.crafttracker.tracker.Tracker;
 import dev.jedrichards.crafttracker.ui.RecipeSearchScreen;
@@ -50,7 +51,11 @@ public class CraftTrackerClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Tracker.forgetResolvedRecipe());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> Tracker.forgetResolvedRecipe());
 
-		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("sidebar"), TrackerHud::extract);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("sidebar"), TrackerHud::extractHud);
+
+		// Also draw the sidebar beside inventory, crafting table, chest... screens.
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+				ScreenEvents.afterExtract(screen).register(TrackerHud::extractBesideScreen));
 	}
 
 	public static Identifier id(String path) {

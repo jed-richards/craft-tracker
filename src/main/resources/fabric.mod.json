@@ -10,6 +10,12 @@
 	"entrypoints": {
 		"client": ["dev.jedrichards.crafttracker.CraftTrackerClient"]
 	},
+	"mixins": [
+		{
+			"config": "crafttracker.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.4",

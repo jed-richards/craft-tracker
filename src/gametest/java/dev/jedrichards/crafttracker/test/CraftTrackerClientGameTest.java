@@ -55,10 +55,17 @@ public class CraftTrackerClientGameTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("5-ready");
 
+			// The sidebar also shows beside the inventory (E) and a crafting table's screen.
+			context.getInput().pressKey(options -> options.keyInventory);
+			context.waitTicks(5);
+			context.takeScreenshot("6-inventory");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(5);
+
 			// H hides the sidebar.
 			context.getInput().pressKey(InputConstants.KEY_H);
 			context.waitTicks(5);
-			context.takeScreenshot("6-hidden");
+			context.takeScreenshot("7-hidden");
 		}
 	}
 }
