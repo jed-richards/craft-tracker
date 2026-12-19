@@ -41,7 +41,7 @@ Works the same on Linux, macOS and Windows.
 
 1. In Prism, make or edit an instance for Minecraft **26.4.1** with the **Fabric** loader.
 2. Under **Mods → Download mods**, add **Fabric API**.
-3. Get `craft-tracker-<version>.jar` (from the repo's Actions tab, or build it yourself below) and use **Mods → Add file**, or drop it into the instance's `mods` folder.
+3. Download `craft-tracker-<version>.jar` from the [latest release](https://github.com/jed-richards/craft-tracker/releases/latest) and use **Mods → Add file**, or drop it into the instance's `mods` folder.
 
 ## Installing (official Minecraft Launcher, macOS)
 
@@ -61,7 +61,8 @@ Fabric has to be installed once before mods will load.
 1. Download **Fabric API** for 26.4.1 from <https://modrinth.com/mod/fabric-api>.
 2. In Finder press **Cmd+Shift+G** and go to `~/Library/Application Support/minecraft/mods`
    (create the `mods` folder if it doesn't exist).
-3. Put the Fabric API jar and `craft-tracker-<version>.jar` in that folder.
+3. Download `craft-tracker-<version>.jar` from the [latest release](https://github.com/jed-richards/craft-tracker/releases/latest)
+   and put it in that folder along with the Fabric API jar.
 
 **3. Play**
 
@@ -85,8 +86,15 @@ Screenshots from the automated test go to `build/run/clientGameTest/screenshots`
 screen or GPU, run it as `xvfb-run ./gradlew runClientGameTest` with `_JAVA_OPTIONS=-Drenderpearl.vulkan.allowcpudevice=true`
 so Minecraft accepts software rendering.
 
-Every push to GitHub also builds the jar automatically: open the repo's **Actions** tab, pick the latest run,
-and download `craft-tracker-jar`.
+Every push to GitHub builds the jar (see the **Actions** tab). To publish a release, bump `version=` in
+`gradle.properties`, commit, then tag and push:
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+GitHub then builds the jar and attaches it to a new release on the
+[Releases page](https://github.com/jed-richards/craft-tracker/releases).
 
 ## Project layout
 
