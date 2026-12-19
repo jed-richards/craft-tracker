@@ -51,6 +51,8 @@ public final class Tracker {
 		int variant;
 		int target;
 		boolean sidebarVisible = true;
+		boolean sidebarRight = false;
+		boolean sidebarCompact = false;
 	}
 
 	private static Saved saved = new Saved();
@@ -116,6 +118,26 @@ public final class Tracker {
 
 	public static boolean sidebarVisible() {
 		return saved.sidebarVisible;
+	}
+
+	/** Right edge of the screen (and right of inventory panels) instead of left. */
+	public static boolean sidebarOnRight() {
+		return saved.sidebarRight;
+	}
+
+	public static void toggleSidebarSide() {
+		saved.sidebarRight = !saved.sidebarRight;
+		save();
+	}
+
+	/** Icons and counts only, without ingredient names. */
+	public static boolean sidebarCompact() {
+		return saved.sidebarCompact;
+	}
+
+	public static void toggleSidebarCompact() {
+		saved.sidebarCompact = !saved.sidebarCompact;
+		save();
 	}
 
 	public static void toggleSidebar() {

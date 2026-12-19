@@ -43,10 +43,11 @@ public final class TrackerHud {
 		}
 
 		Layout layout = Layout.measure(client.font);
-		draw(graphics, client.font, layout, 0, Math.max(2, graphics.guiHeight() / 2 - layout.height / 2));
+		int x = Tracker.sidebarOnRight() ? graphics.guiWidth() - layout.width : 0;
+		draw(graphics, client.font, layout, x, Math.max(2, graphics.guiHeight() / 2 - layout.height / 2));
 	}
 
-	/** Screen hook: put the sidebar just left of an inventory panel, top-aligned with it. */
+	/** Screen hook: put the sidebar beside an inventory panel (preferred side first), top-aligned with it. */
 	public static void extractBesideScreen(Screen screen, GuiGraphicsExtractor graphics) {
 		Minecraft client = Minecraft.getInstance();
 
@@ -59,14 +60,16 @@ public final class TrackerHud {
 
 		int left = panel.crafttracker$getLeftPos();
 		int right = left + panel.crafttracker$getImageWidth();
+		boolean fitsLeft = left - GAP_TO_PANEL >= layout.width;
+		boolean fitsRight = graphics.guiWidth() - right - GAP_TO_PANEL >= layout.width;
+		int leftX = left - GAP_TO_PANEL - layout.width;
+		int rightX = right + GAP_TO_PANEL;
 		int x;
 
-		if (left - GAP_TO_PANEL >= layout.width) {
-			x = left - GAP_TO_PANEL - layout.width;                  // room on the left
-		} else if (graphics.guiWidth() - right - GAP_TO_PANEL >= layout.width) {
-			x = right + GAP_TO_PANEL;                                // otherwise the right
+		if (Tracker.sidebarOnRight()) {
+			x = fitsRight ? rightX : fitsLeft ? leftX : graphics.guiWidth() - layout.width;
 		} else {
-			x = 0;                                                   // tiny window: overlap rather than vanish
+			x = fitsLeft ? leftX : fitsRight ? rightX : 0;           // tiny window: overlap rather than vanish
 		}
 
 		int top = Math.max(2, Math.min(panel.crafttracker$getTopPos(), graphics.guiHeight() - layout.height - 2));
@@ -78,33 +81,48 @@ public final class TrackerHud {
 	}
 
 	/** Sizes worked out once per frame so both placements share the same drawing code. */
-	private record Layout(Component title, Component footer, boolean ready, int labelWidth, int width, int height) {
+	private record Layout(Component title, Component footer, boolean ready, boolean compact, int labelWidth, int width, int height) {
 		static Layout measure(Font font) {
+			boolean compact = Tracker.sidebarCompact();
+
 			if (Tracker.recipe().isEmpty()) {
 				Component message = Component.translatable("crafttracker.hud.unavailable");
-				return new Layout(message, Component.empty(), false, 0, font.width(message) + PADDING * 2, font.lineHeight + PADDING * 2);
+				if (compact) {
+					message = Component.literal("?");
+				}
+
+				return new Layout(message, Component.empty(), false, compact, 0, font.width(message) + PADDING * 2, font.lineHeight + PADDING * 2);
 			}
 
 			CraftingRecipeInfo recipe = Tracker.recipe().get();
 			List<Tracker.Row> rows = Tracker.rows();
 			boolean ready = !rows.isEmpty() && rows.stream().allMatch(Tracker.Row::satisfied);
-			Component title = recipe.result().getHoverName().copy().append(" ×" + Tracker.trackedTarget());
-			Component footer = ready
-					? Component.translatable("crafttracker.hud.ready")
-					: Component.translatable("crafttracker.hud.crafts", Tracker.crafts());
+			Component title = compact
+					? Component.literal("×" + Tracker.trackedTarget())
+					: recipe.result().getHoverName().copy().append(" ×" + Tracker.trackedTarget());
+			Component footer;
+
+			if (compact) {
+				footer = ready ? Component.literal("✔") : Component.empty();
+			} else {
+				footer = ready
+						? Component.translatable("crafttracker.hud.ready")
+						: Component.translatable("crafttracker.hud.crafts", Tracker.crafts());
+			}
 
 			int countWidth = 0;
 			int labelWidth = 0;
 
 			for (Tracker.Row row : rows) {
 				countWidth = Math.max(countWidth, font.width(countText(row)));
-				labelWidth = Math.max(labelWidth, Math.min(MAX_LABEL_WIDTH, font.width(row.label())));
+				labelWidth = compact ? 0 : Math.max(labelWidth, Math.min(MAX_LABEL_WIDTH, font.width(row.label())));
 			}
 
-			int rowWidth = 16 + 4 + labelWidth + 8 + countWidth;
+			int rowWidth = compact ? 16 + 4 + countWidth : 16 + 4 + labelWidth + 8 + countWidth;
 			int width = PADDING * 2 + Math.max(rowWidth, Math.max(16 + 4 + font.width(title), font.width(footer)));
-			int height = PADDING * 2 + ROW_HEIGHT * (rows.size() + 1) + font.lineHeight + 2;
-			return new Layout(title, footer, ready, labelWidth, width, height);
+			int footerHeight = footer.getString().isEmpty() ? 0 : font.lineHeight + 2;
+			int height = PADDING * 2 + ROW_HEIGHT * (rows.size() + 1) + footerHeight - (footerHeight == 0 ? 2 : 0);
+			return new Layout(title, footer, ready, compact, labelWidth, width, height);
 		}
 	}
 
@@ -131,16 +149,21 @@ public final class TrackerHud {
 		for (Tracker.Row row : Tracker.rows()) {
 			graphics.item(cycle(row.options()), x, y);
 
-			String label = font.plainSubstrByWidth(row.label().getString(), layout.labelWidth);
 			int color = row.satisfied() ? GREEN : WHITE;
-			graphics.text(font, label, x + 20, y + 4, color);
+
+			if (!layout.compact) {
+				String label = font.plainSubstrByWidth(row.label().getString(), layout.labelWidth);
+				graphics.text(font, label, x + 20, y + 4, color);
+			}
 
 			String count = countText(row);
 			graphics.text(font, count, right - PADDING - font.width(count), y + 4, color);
 			y += ROW_HEIGHT;
 		}
 
-		graphics.text(font, layout.footer, x, y + 1, layout.ready ? GREEN : GRAY);
+		if (!layout.footer.getString().isEmpty()) {
+			graphics.text(font, layout.footer, x, y + 1, layout.ready ? GREEN : GRAY);
+		}
 	}
 
 	static String countText(Tracker.Row row) {

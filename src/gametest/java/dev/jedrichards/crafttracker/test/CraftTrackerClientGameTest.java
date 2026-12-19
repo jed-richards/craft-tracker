@@ -71,13 +71,29 @@ public class CraftTrackerClientGameTest implements FabricClientGameTest {
 			context.clickScreenButton("crafttracker.screen.craftable_off");
 			context.waitTicks(5);
 			context.takeScreenshot("7-craftable-now");
+
+			// Sidebar settings: move it right and make it compact, check it in-game and in the inventory.
+			context.clickScreenButton("crafttracker.screen.side_left");
+			context.clickScreenButton("crafttracker.screen.size_full");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(5);
+			context.takeScreenshot("8-right-compact");
+			context.getInput().pressKey(options -> options.keyInventory);
+			context.waitTicks(5);
+			context.takeScreenshot("9-right-compact-inventory");
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitTicks(5);
+			context.getInput().pressKey(InputConstants.KEY_J);
+			context.waitFor(client -> client.gui.screen() != null, 100);
+			context.clickScreenButton("crafttracker.screen.side_right");
+			context.clickScreenButton("crafttracker.screen.size_compact");
 			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitTicks(5);
 
 			// H hides the sidebar.
 			context.getInput().pressKey(InputConstants.KEY_H);
 			context.waitTicks(5);
-			context.takeScreenshot("8-hidden");
+			context.takeScreenshot("10-hidden");
 		}
 	}
 }

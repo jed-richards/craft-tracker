@@ -15,6 +15,8 @@ In the search screen:
 - **Click** an item to see its ingredients and how many you have right now.
   The recipe is shown as a 3×3 crafting grid ("Any order" means shapeless).
 - **Craftable now** narrows the list to things your inventory can make right now.
+- **Sidebar: Left/Right** and **Size: Full/Compact** (bottom of the screen) move the sidebar and switch
+  to a slimmer icons-and-counts version. Both are saved.
 - **Track** pins it to the sidebar. **Stop tracking** removes it. Double-clicking an item tracks it too.
 - **− / +** changes how many you want to make (hold **Shift** for bigger steps). Counts scale to match.
 - **< / >** switches between recipes when an item has more than one.

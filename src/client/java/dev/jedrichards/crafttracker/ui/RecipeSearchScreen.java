@@ -32,6 +32,8 @@ public class RecipeSearchScreen extends Screen {
 	private static final int PANEL = 0xC0101010;
 	private static final int ROW_HEIGHT = 18;
 	private static final int TOGGLE_WIDTH = 96;
+	private static final int SETTING_WIDTH = 90;
+	private static final int BOTTOM_STRIP = 26;
 	private static final int FILTER_REFRESH_TICKS = 20;
 	private static final int GRID_PIXELS = CraftingRecipeInfo.GRID_SIZE * CELL;
 
@@ -54,6 +56,8 @@ public class RecipeSearchScreen extends Screen {
 	private Button more;
 	private Button trackButton;
 	private Button craftableToggle;
+	private Button sideButton;
+	private Button sizeButton;
 
 	public RecipeSearchScreen() {
 		super(Component.translatable("crafttracker.screen.title"));
@@ -80,6 +84,23 @@ public class RecipeSearchScreen extends Screen {
 				})
 				.pos(MARGIN + this.gridWidth() - TOGGLE_WIDTH, MARGIN - 1)
 				.size(TOGGLE_WIDTH, 20)
+				.build());
+
+		int settingsY = this.height - MARGIN - 20;
+		int gridRight = MARGIN + this.gridWidth();
+		this.sizeButton = this.addRenderableWidget(Button.builder(Component.empty(), button -> {
+					Tracker.toggleSidebarCompact();
+					this.refreshButtons();
+				})
+				.pos(gridRight - SETTING_WIDTH, settingsY)
+				.size(SETTING_WIDTH, 20)
+				.build());
+		this.sideButton = this.addRenderableWidget(Button.builder(Component.empty(), button -> {
+					Tracker.toggleSidebarSide();
+					this.refreshButtons();
+				})
+				.pos(gridRight - SETTING_WIDTH * 2 - 4, settingsY)
+				.size(SETTING_WIDTH, 20)
 				.build());
 
 		int detailX = this.detailX();
@@ -138,7 +159,8 @@ public class RecipeSearchScreen extends Screen {
 	}
 
 	private int visibleRows() {
-		return Math.max(1, (this.height - this.gridTop() - MARGIN - 12) / CELL);
+		// Leave a strip under the grid for the item count and the sidebar settings buttons.
+		return Math.max(1, (this.height - this.gridTop() - MARGIN - BOTTOM_STRIP) / CELL);
 	}
 
 	private int maxScroll() {
@@ -283,6 +305,8 @@ public class RecipeSearchScreen extends Screen {
 		this.more.setVisible(hasRecipe);
 		this.prevVariant.setVisible(multiple);
 		this.nextVariant.setVisible(multiple);
+		this.sideButton.setMessage(Component.translatable(Tracker.sidebarOnRight() ? "crafttracker.screen.side_right" : "crafttracker.screen.side_left"));
+		this.sizeButton.setMessage(Component.translatable(Tracker.sidebarCompact() ? "crafttracker.screen.size_compact" : "crafttracker.screen.size_full"));
 		this.craftableToggle.setMessage(Component.translatable(craftableOnly ? "crafttracker.screen.craftable_on" : "crafttracker.screen.craftable_off"));
 		this.trackButton.setMessage(Component.translatable(this.selectedIsTracked() ? "crafttracker.screen.untrack" : "crafttracker.screen.track"));
 	}
@@ -395,7 +419,7 @@ public class RecipeSearchScreen extends Screen {
 				: this.fullList
 						? Component.translatable("crafttracker.screen.count", this.filtered.size())
 						: Component.translatable("crafttracker.screen.unlocked_only", this.filtered.size());
-		graphics.text(this.font, status, MARGIN, top + rows * CELL + 4, TrackerHud.GRAY);
+		graphics.text(this.font, status, MARGIN, this.height - MARGIN - 14, TrackerHud.GRAY);
 	}
 
 	/** A 3x3 grid of slots, an arrow, and the result, like the crafting table. */
